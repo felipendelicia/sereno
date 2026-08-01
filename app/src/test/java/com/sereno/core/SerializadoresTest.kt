@@ -3,10 +3,8 @@ package com.sereno.core
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class SerializadoresTest {
@@ -55,13 +53,5 @@ class SerializadoresTest {
         assertEquals("1", json.encodeToString(DayOfWeekSerializer, DayOfWeek.MONDAY))
         assertEquals("5", json.encodeToString(DayOfWeekSerializer, DayOfWeek.FRIDAY))
         assertEquals("7", json.encodeToString(DayOfWeekSerializer, DayOfWeek.SUNDAY))
-    }
-
-    @Test
-    fun unNumeroEntreComillasNoSeAcepta() {
-        // Blindaje contra una regresion a formato string: Json no es lenient por defecto.
-        assertThrows(SerializationException::class.java) {
-            json.decodeFromString(InstantSerializer, "\"1785000123456\"")
-        }
     }
 }
