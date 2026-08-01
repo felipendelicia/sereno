@@ -309,6 +309,16 @@ class ReducersTest {
             4L, nuevo.contactos.getValue(JID_A).ultimoRowId)
     }
 
+    @Test
+    fun sembrar_conRowIdAusenteNoRetrocede() {
+        val estado = estadoCon(contacto(rowId = 9L))
+
+        val nuevo = sembrar(estado, listOf(mensaje(rowId = -1L)), T0)
+
+        assertEquals("lastRowId = -1 significa 'el extra no estaba': no puede pisar nada",
+            9L, nuevo.contactos.getValue(JID_A).ultimoRowId)
+    }
+
     // ---------- marcarUrgente / pendientes ----------
 
     @Test
