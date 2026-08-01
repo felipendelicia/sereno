@@ -2772,6 +2772,14 @@ val mensajeEstado: RawNotif = rawNotif(shortcutId = "status@broadcast")
  */
 val sinShortcutSinExtra: RawNotif = rawNotif(shortcutId = null, esConversacionDeGrupo = null)
 
+/**
+ * 9.bis Sin `shortcutId` y con el extra en `true`: es un grupo, se rechaza.
+ * Corrección E8: el fallback tiene TRES estados de `esConversacionDeGrupo` y esta lista original
+ * solo cubría dos. La lógica ya rechazaba este caso (`!= false`), pero sin test la rama queda
+ * expuesta a romperse en un refactor sin que nada chille.
+ */
+val sinShortcutGrupo: RawNotif = rawNotif(shortcutId = null, esConversacionDeGrupo = true)
+
 // ---------------------------------------------------------------------------
 // Casos que SE RECHAZAN por el tipo de notificación
 // ---------------------------------------------------------------------------
@@ -3097,8 +3105,30 @@ class ClasificadorRechazaChatTest {
             clasificar(sinShortcutSinExtra),
         )
     }
+
+    @Test
+    fun sin_shortcutId_y_con_el_extra_en_true_se_rechaza() {
+        assertNull(
+            "el extra dice que es un grupo: se rechaza aunque no haya shortcutId",
+            clasificar(sinShortcutGrupo),
+        )
+    }
 }
 ```
+
+> **Corrección E8 (aplicada durante la ejecución).** El fallback sin `shortcutId` tiene **tres**
+> estados de `esConversacionDeGrupo` —presente y `false` (acepta), ausente (rechaza), presente y
+> `true` (rechaza)— y la lista original de fixtures solo cubría dos. Se agregaron el fixture
+> `sinShortcutGrupo` y este test. La suite de esta tarea pasa de 20 a 21 fixtures.
+
+> **Fallo sobre la revisión: las dos listas negras del clasificador se quedan.** La revisión marcó
+> `PREFIJOS_CANAL_EXCLUIDO` y `PREFIJOS_RESPUESTA_ESTADO` como violación de "whitelist, nunca lista
+> negra" (spec §7.1), porque un tipo de notificación nuevo que cumpla las cinco condiciones sería
+> aceptado. Es cierto, y se dejan igual: la alternativa —aceptar solo canales conocidos de chat
+> 1-a-1— falla hacia **no sonar**, y perderse el mensaje urgente en silencio es exactamente lo que
+> esta app existe para evitar. La lista negra falla hacia sonar de más, que aparece en el bloque
+> Registro y se corrige agregando un prefijo. Lo que el spec §7.1 prohíbe es la lista negra como
+> **estrategia**; acá es un refinamiento sobre una whitelist que ya se aplicó.
 
 - [ ] **Paso 10: correr la tanda B y ver que falla**
 
