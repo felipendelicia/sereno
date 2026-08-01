@@ -32,7 +32,7 @@ class SerenoApp : Application() {
      * `by lazy` es sincronizado por defecto: aunque dos hilos lo pidan a la vez se construye UNA
      * sola vez, que es justo lo que DataStore exige por archivo y por proceso (spec §5).
      */
-    val store: SerenoStore by lazy { SerenoStore(this, scope) }
+    val store: SerenoStore by lazy { SerenoStore.crear(this, scope) }
 
     override fun onCreate() {
         super.onCreate()

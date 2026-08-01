@@ -20,18 +20,20 @@ import java.io.IOException
 /**
  * Dueño unico del DataStore de Sereno.
  *
- * Se construye UNA sola vez, en [com.sereno.SerenoApp]. DataStore permite una sola instancia por
+ * Se construye UNA sola vez, en [com.sereno.SerenoApp], y solo a traves de [SerenoStore.crear]: el
+ * constructor es `private` para que no haya otra via. DataStore permite una sola instancia por
  * archivo por proceso: la segunda tira
  * `IllegalStateException: There are multiple DataStores active for the same file: …`. Y como en
  * este proceso conviven el listener, el tile, el servicio de la alarma y las Activities, cualquiera
- * podria crear la suya — de ahi el singleton (spec §5).
+ * podria crear la suya — de ahi el singleton (spec §5). [crear] ademas guarda que no se llame dos
+ * veces, con un mensaje que dice que hacer en vez de dejar que sea DataStore el que tire.
  *
  * Por el mismo motivo esta PROHIBIDO `android:process` en el manifest: dos procesos darian dos
  * DataStore sobre el mismo archivo sin que salte ninguna excepcion (cada proceso ve solo su propio
  * registro de instancias), y el DataStore estandar no es multiproceso: las escrituras se pisan y
  * el archivo se corrompe en silencio (spec §5).
  */
-class SerenoStore(context: Context, private val scope: CoroutineScope) {
+class SerenoStore private constructor(context: Context, private val scope: CoroutineScope) {
 
     private val dataStore: DataStore<EstadoPersistido> = DataStoreFactory.create(
         serializer = EstadoSerializer,
@@ -98,7 +100,29 @@ class SerenoStore(context: Context, private val scope: CoroutineScope) {
         return nuevo
     }
 
-    private companion object {
-        const val ARCHIVO = "sereno.json"
+    companion object {
+        private const val ARCHIVO = "sereno.json"
+
+        // La guarda vive en el companion, no en el constructor: asi el chequeo es previo a
+        // construir nada (no llega a tocar DataStoreFactory.create si ya existe una instancia).
+        @Volatile
+        private var yaCreado = false
+
+        /**
+         * Unica forma de construir un [SerenoStore]. Si ya se creo uno en este proceso, tira
+         * `IllegalStateException` en vez de dejar que la segunda instancia llegue a DataStore: el
+         * mensaje de DataStore ("There are multiple DataStores active for the same file") no dice
+         * que hacer, este si.
+         */
+        fun crear(context: Context, scope: CoroutineScope): SerenoStore {
+            synchronized(this) {
+                check(!yaCreado) {
+                    "SerenoStore ya fue creado. Hay un solo DataStore por archivo y por proceso " +
+                        "(spec §5): usá SerenoApp.de(context).store en vez de construir otro."
+                }
+                yaCreado = true
+            }
+            return SerenoStore(context, scope)
+        }
     }
 }
