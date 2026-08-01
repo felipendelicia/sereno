@@ -27,7 +27,7 @@ object Clasificador {
         val remitente = raw.remitente
         if (remitente.isNullOrBlank()) return null
 
-        val jid = raw.shortcutId ?: (PREFIJO_JID_POR_NOMBRE + remitente)
+        val jid = resolverJid(raw, remitente) ?: return null
 
         return MensajeWa(
             jid = jid,
@@ -37,5 +37,24 @@ object Clasificador {
             lastRowId = raw.lastRowId,
             cuandoMs = raw.cuandoMs,
         )
+    }
+
+    /**
+     * Identidad del chat: el `shortcutId`, siempre (spec §6). WhatsApp lo setea con el JID crudo,
+     * y el sufijo dice qué tipo de chat es.
+     */
+    private fun resolverJid(raw: RawNotif, remitente: String): String? {
+        val shortcutId = raw.shortcutId
+        if (shortcutId != null) {
+            val esIndividual = shortcutId.endsWith(Constantes.SUFIJO_INDIVIDUAL) ||
+                shortcutId.endsWith(Constantes.SUFIJO_LID)
+            // Descarta @g.us, @newsletter y status@broadcast sin nombrarlos: whitelist.
+            return if (esIndividual) shortcutId else null
+        }
+        // Fallback del spec §7.1: solo si el extra android.isGroupConversation ESTABA presente
+        // (null = ausente) y valía false. `MessagingStyle.isGroupConversation()` devuelve el
+        // default y miente cuando el extra falta, por eso no alcanza con "no es true".
+        if (raw.esConversacionDeGrupo != false) return null
+        return PREFIJO_JID_POR_NOMBRE + remitente
     }
 }
