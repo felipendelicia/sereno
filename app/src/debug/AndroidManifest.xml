@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Solo en debug: `adb shell` corre con uid 2000 y no puede arrancar un servicio
+             exportado (checkComponentPermission solo exime uid 0 y uid 1000). Sin esto, ninguno
+             de los comandos de verificación de las tareas 7 y 14 se puede ejecutar. -->
+        <service
+            android:name=".alarm.AlarmaService"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>
