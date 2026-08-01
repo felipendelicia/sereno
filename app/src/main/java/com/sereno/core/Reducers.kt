@@ -55,3 +55,42 @@ fun normalizarNombre(bruto: String): String {
     // lowercase() de Kotlin es independiente del locale: no sufre el problema de la "I" turca.
     return salida.toString().trim().lowercase()
 }
+
+/**
+ * Upsert del contacto (lo crea si no existe), avanza ultimoRowId y vistoPorUltimaVez, y agrega la
+ * Entrada al registro circular. Se llama SIEMPRE, haya sonado la alarma o no (spec §7.2): el
+ * aprendizaje de contactos funciona esté armado o no.
+ */
+fun registrarMensaje(
+    estado: EstadoPersistido,
+    mensaje: MensajeWa,
+    veredicto: Veredicto,
+    ahora: Instant,
+): EstadoPersistido {
+    val previo = estado.contactos[mensaje.jid]
+
+    val contacto = Contacto(
+        jid = mensaje.jid,
+        nombreVisible = mensaje.nombreVisible,
+        agendado = mensaje.agendado,
+        // urgente NUNCA se pisa desde una notificacion (spec §6): solo lo mueve la UI.
+        urgente = previo?.urgente ?: false,
+        vistoPorUltimaVez = ahora,
+        // maxOf y no asignacion directa: WhatsApp repostea la misma notificacion y el row id
+        // que llega puede ser mas viejo que el ultimo visto (spec §7.2).
+        ultimoRowId = maxOf(previo?.ultimoRowId ?: -1L, mensaje.lastRowId),
+    )
+
+    val entrada = Entrada(
+        cuando = ahora,
+        remitente = mensaje.nombreVisible,
+        veredicto = if (veredicto is Veredicto.Ignorar) VEREDICTO_IGNORADO else VEREDICTO_DISPARO,
+        motivo = if (veredicto is Veredicto.Ignorar) veredicto.motivo.texto else MOTIVO_DISPARO,
+    )
+
+    return estado.copy(
+        contactos = estado.contactos + (mensaje.jid to contacto),
+        // Circular: la entrada nueva va adelante y el take() tira la que sobra por el fondo.
+        registro = (listOf(entrada) + estado.registro).take(Constantes.TOPE_REGISTRO),
+    )
+}
