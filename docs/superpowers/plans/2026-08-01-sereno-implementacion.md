@@ -5491,7 +5491,7 @@ Salida esperada: **vacía** (ninguna línea).
   - `InstantSerializer`, `LocalTimeSerializer`, `DayOfWeekSerializer` — no se importan acá: ya estan aplicados con `@Serializable(with = …)` sobre las propiedades de `Modelos.kt`.
 - Produce (lo usan las Tareas 7 a 14):
   - `object EstadoSerializer : androidx.datastore.core.Serializer<EstadoPersistido>` con `override val defaultValue: EstadoPersistido`, `override suspend fun readFrom(input: InputStream): EstadoPersistido`, `override suspend fun writeTo(t: EstadoPersistido, output: OutputStream)`
-  - `class SerenoStore(context: Context, scope: CoroutineScope)` con:
+  - `class SerenoStore private constructor(...)` con `SerenoStore.crear(context, scope)` como unica via, y:
     - `val estado: StateFlow<EstadoPersistido>`
     - `val cargado: StateFlow<Boolean>`
     - `suspend fun esperarCargado(): EstadoPersistido`
@@ -5899,7 +5899,11 @@ import java.io.IOException
  * registro de instancias), y el DataStore estandar no es multiproceso: las escrituras se pisan y
  * el archivo se corrompe en silencio (spec §5).
  */
-class SerenoStore(context: Context, private val scope: CoroutineScope) {
+// Corrección E11: el constructor va PRIVADO y `crear()` es la única vía. Antes era público y la
+// única defensa contra una segunda instancia era este comentario — con ocho tareas por delante que
+// necesitan el store (listener, tile, FGS, UI), un comentario no alcanza. La guarda convierte un
+// `IllegalStateException` de DataStore, que no dice qué hacer, en un mensaje que nombra la solución.
+class SerenoStore private constructor(context: Context, private val scope: CoroutineScope) {
 
     private val dataStore: DataStore<EstadoPersistido> = DataStoreFactory.create(
         serializer = EstadoSerializer,
@@ -5966,11 +5970,32 @@ class SerenoStore(context: Context, private val scope: CoroutineScope) {
         return nuevo
     }
 
-    private companion object {
-        const val ARCHIVO = "sereno.json"
+    companion object {
+        private const val ARCHIVO = "sereno.json"
+
+        /**
+         * Corrección E11. Única vía de construcción. `@Volatile` + `synchronized` con el chequeo y
+         * la asignación DENTRO del mismo bloque: con el `check` afuera, dos hilos pasan los dos y
+         * la guarda no sirve de nada.
+         */
+        @Volatile
+        private var yaCreado = false
+
+        fun crear(context: Context, scope: CoroutineScope): SerenoStore {
+            synchronized(this) {
+                check(!yaCreado) {
+                    "SerenoStore ya fue creado. Hay un solo DataStore por archivo y por proceso " +
+                        "(spec §5): usá SerenoApp.de(context).store en vez de construir otro."
+                }
+                yaCreado = true
+            }
+            return SerenoStore(context, scope)
+        }
     }
 }
 ```
+
+`SerenoApp` lo construye con `SerenoStore.crear(this, scope)`, nunca con el constructor.
 
 - [ ] **Paso 8: escribir `SerenoApp`**
 
@@ -10632,7 +10657,7 @@ forma persistente por una carrera en trimApprovedListsForInvalidServices."
   fun descripcionArmado(config: Config, ahora: Instant, zona: ZoneId): String
 
   // Tarea 6 — com.sereno.data / com.sereno
-  class SerenoStore(context: Context, scope: CoroutineScope) {
+  class SerenoStore private constructor(...) { // se obtiene con SerenoApp.de(context).store
       val estado: StateFlow<EstadoPersistido>
       val cargado: StateFlow<Boolean>
       suspend fun esperarCargado(): EstadoPersistido
