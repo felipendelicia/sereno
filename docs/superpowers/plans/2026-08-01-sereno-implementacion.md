@@ -5062,6 +5062,37 @@ Agregar dentro de `class ReducersTest`, antes de la llave de cierre:
         assertEquals(4L, nuevo.contactos.getValue(JID_B).ultimoRowId)
         assertEquals(2, nuevo.contactos.size)
     }
+
+    // --- Corrección E9: los tres tests de abajo no estaban y hacen falta ---
+
+    @Test
+    fun sembrar_conRowIdMenorNoRetrocede() {
+        // El test de arriba NO prueba esto: como el ultimo mensaje trae el rowId mas alto,
+        // pasa igual con maxOf que con una asignacion directa sin guarda. Este falla si
+        // alguien saca el maxOf de sembrar().
+        val nuevo = sembrar(estadoCon(contacto(rowId = 9L)), listOf(mensaje(rowId = 4L)), T0)
+
+        assertEquals(9L, nuevo.contactos.getValue(JID_A).ultimoRowId)
+    }
+
+    @Test
+    fun sembrar_conRowIdAusenteNoRetrocede() {
+        val nuevo = sembrar(estadoCon(contacto(rowId = 9L)), listOf(mensaje(rowId = -1L)), T0)
+
+        assertEquals(9L, nuevo.contactos.getValue(JID_A).ultimoRowId)
+    }
+
+    @Test
+    fun sembrar_noPisaElNombreVisibleDeUnContactoQueYaExiste() {
+        // El nombre del mensaje entrante tiene que ser DISTINTO del guardado: con los dos en
+        // "Ana" (el default de los helpers) este test no puede fallar aunque sembrar lo pise.
+        val estado = estadoCon(contacto(nombre = "Ana"))
+
+        val nuevo = sembrar(estado, listOf(mensaje(nombre = "Ana Gonzalez", rowId = 30L)), T0)
+
+        assertEquals("Ana", nuevo.contactos.getValue(JID_A).nombreVisible)
+        assertEquals(30L, nuevo.contactos.getValue(JID_A).ultimoRowId)
+    }
 ```
 
 Correr:
@@ -5295,6 +5326,23 @@ Agregar dentro de `class ReducersTest`, antes de la llave de cierre:
         // Un contacto no urgente no aparece nunca, por viejo que sea (e).
         // Orden: el mas abandonado primero.
         assertEquals(listOf("a@lid", "c@lid"), desatendidos.map { it.jid })
+    }
+
+    @Test
+    fun contactosDesatendidos_desempataPorJid() {
+        // Corrección E9: sin dos desatendidos con el mismo `visto`, el `.thenBy { it.jid }` de
+        // contactosDesatendidos no se ejercita nunca y la lista de la UI baila entre
+        // recomposiciones sin que ningun test lo note.
+        val mismoInstante = T0.minus(Duration.ofDays(10))
+        val estado = estadoCon(
+            contacto(jid = "z@lid", urgente = true, visto = mismoInstante),
+            contacto(jid = "m@lid", urgente = true, visto = mismoInstante),
+        )
+
+        assertEquals(
+            listOf("m@lid", "z@lid"),
+            contactosDesatendidos(estado, T0).map { it.jid },
+        )
     }
 
     @Test
