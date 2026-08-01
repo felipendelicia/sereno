@@ -37,7 +37,35 @@ Todo lo de esta sección aplica a **todas** las tareas. No se repite en cada una
 | `androidx.datastore:datastore` | **1.2.1** | última **estable**; el `<release>` del metadata apunta a un alpha, se ignora |
 | `kotlinx-serialization-json` | **1.11.0** | la librería **no alcanza**: hace falta también el plugin de compilador |
 | `kotlinx-coroutines` | **1.11.0** | `-android` en main, `-test` en tests |
-| `androidx.core:core-ktx` / `activity-compose` / `lifecycle-*` | **1.19.0** / **1.13.0** / **2.11.0** | |
+| `androidx.core:core-ktx` / `activity-compose` / `lifecycle-*` | **1.18.0** / **1.13.0** / **2.10.0** | no son las últimas: las últimas exigen `compileSdk 37` (ver abajo) |
+| JDK | 21.0.11 en `$HOME/.jdks/openjdk-21.0.11-full` | la máquina tiene solo el **JRE** por apt, sin `javac` |
+
+**Por qué `core-ktx 1.18.0` y `lifecycle 2.10.0` y no las últimas.** Existir no alcanza: cada AAR de
+AndroidX declara en `META-INF/com/android/build/gradle/aar-metadata.properties` el `compileSdk`
+mínimo que exige, y AGP falla el build si no se cumple. Con `compileSdk 36`:
+
+| Artefacto | `minCompileSdk` | Veredicto |
+|---|---|---|
+| `core-ktx 1.19.0` | 37 | ❌ no entra |
+| `core-ktx 1.18.0` | 36 | ✅ |
+| `lifecycle-viewmodel-compose 2.11.0` | 37 | ❌ no entra |
+| `lifecycle-viewmodel-compose 2.10.0` | 35 | ✅ |
+| `activity-compose 1.13.0` | 36 | ✅ |
+| `material3 1.4.0`, `foundation 1.11.4`, `ui 1.11.4` (BOM 2026.06.01) | 35 | ✅ |
+| `datastore 1.2.1` | 34 | ✅ |
+
+Comprobación, por si alguna vez hay que subir una versión:
+
+```bash
+curl -sO https://dl.google.com/dl/android/maven2/androidx/core/core-ktx/1.18.0/core-ktx-1.18.0.aar
+unzip -p core-ktx-1.18.0.aar META-INF/com/android/build/gradle/aar-metadata.properties
+```
+
+**El JDK.** `java -version` dice 21.0.11 pero el paquete instalado es `openjdk-21-jre`: no hay
+`javac` y Gradle no compila. Se resuelve sin `sudo` extrayendo el `.deb` oficial del mismo build a
+`$HOME/.jdks/openjdk-21.0.11-full` y exportando `JAVA_HOME` junto a `ANDROID_HOME`. Si en algún
+momento se instala el JDK de verdad (`sudo apt install openjdk-21-jdk`), se borra la línea de
+`JAVA_HOME` y el directorio: no queda nada más que limpiar.
 | JUnit | **4.13.2** | JUnit 4, no 5. Sin `kotlin-test`: `org.junit.Assert` cubre todo |
 | `compileSdk` / `targetSdk` | **36** / **36** (explícito) | AGP 8.13 soporta hasta API 36.1 |
 | `minSdk` | **34** | ver corrección C1 abajo |
@@ -422,9 +450,9 @@ mkdir -p /home/felipe/Documents/Repositories/sereno/gradle
 agp = "8.13.2"
 kotlin = "2.4.10"
 composeBom = "2026.06.01"
-coreKtx = "1.19.0"
+coreKtx = "1.18.0"
 activityCompose = "1.13.0"
-lifecycle = "2.11.0"
+lifecycle = "2.10.0"
 datastore = "1.2.1"
 serializationJson = "1.11.0"
 coroutines = "1.11.0"

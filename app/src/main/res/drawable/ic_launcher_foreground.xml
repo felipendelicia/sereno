@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Campana. Todo entre x=30..78 e y=24..76, dentro de la zona segura de 72dp. -->
+    <path
+        android:fillColor="#9BEDD4"
+        android:pathData="M30,68 L36,60 L36,48 C36,38.06 44.06,30 54,30 C63.94,30 72,38.06 72,48 L72,60 L78,68 Z" />
+    <!-- Badajo. -->
+    <path
+        android:fillColor="#9BEDD4"
+        android:pathData="M49,71 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 Z" />
+    <!-- Asa. -->
+    <path
+        android:fillColor="#9BEDD4"
+        android:pathData="M51,27 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z" />
+</vector>
