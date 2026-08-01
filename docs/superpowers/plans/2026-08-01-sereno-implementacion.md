@@ -1615,15 +1615,19 @@ class SerializadoresTest {
         assertEquals("7", json.encodeToString(DayOfWeekSerializer, DayOfWeek.SUNDAY))
     }
 
-    @Test
-    fun unNumeroEntreComillasNoSeAcepta() {
-        // Blindaje contra una regresion a formato string: Json no es lenient por defecto.
-        assertThrows(SerializationException::class.java) {
-            json.decodeFromString(InstantSerializer, "\"1785000123456\"")
-        }
-    }
 }
 ```
+
+> **Corrección E7 (aplicada durante la ejecución).** Acá había un séptimo test,
+> `unNumeroEntreComillasNoSeAcepta`, que esperaba que `json.decodeFromString(InstantSerializer,
+> "\"1785000123456\"")` tirara `SerializationException`. **No la tira**: verificado contra
+> kotlinx-serialization 1.11.0, falla con
+> `java.lang.AssertionError: expected kotlinx.serialization.SerializationException to be thrown, but nothing was thrown`.
+> Además apuntaba al lado equivocado: verificaba la tolerancia del decoder de la librería, no una
+> decisión de este código. Lo que quería blindar —que los tres tipos se serialicen como número y
+> nunca como string— ya lo cubren del lado del encoder `instantSeSerializaComoNumeroYNoComoString`,
+> `localTimeSeSerializaComoSegundoDelDia` y `dayOfWeekSeSerializaComoEnteroDeUnoASiete`: una
+> regresión a formato string rompe a los tres. El test se borró; quedan **seis** en esta suite.
 
 ---
 
