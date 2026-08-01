@@ -33,7 +33,7 @@ object Clasificador {
      * a un estado. Van como escape Unicode porque las dos son visualmente casi idénticas y un
      * copy-paste las intercambia sin que se note.
      */
-    private val PREFIJOS_RESPUESTA_ESTADO = listOf("⤶", "⤷")
+    private val PREFIJOS_RESPUESTA_ESTADO = listOf("\u2936", "\u2937")
 
     /** null = no es un mensaje 1-a-1 de WhatsApp. */
     fun clasificar(

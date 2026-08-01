@@ -111,6 +111,12 @@ val mensajeEstado: RawNotif = rawNotif(shortcutId = "status@broadcast")
  */
 val sinShortcutSinExtra: RawNotif = rawNotif(shortcutId = null, esConversacionDeGrupo = null)
 
+/**
+ * 9b. Sin `shortcutId` pero con el extra `android.isGroupConversation` presente y en true:
+ * se rechaza. Prueba la rama `if (raw.esConversacionDeGrupo != false) return null`.
+ */
+val sinShortcutGrupo: RawNotif = rawNotif(shortcutId = null, esConversacionDeGrupo = true)
+
 // ---------------------------------------------------------------------------
 // Casos que SE RECHAZAN por el tipo de notificación
 // ---------------------------------------------------------------------------
@@ -133,7 +139,7 @@ val recordatorio: RawNotif = rawNotif(canalId = "other_notifications@1")
  * Se escribe con escape Unicode a propósito: U+2936 y U+2937 son visualmente casi idénticas y un
  * copy-paste las intercambia sin que nadie lo note.
  */
-val respuestaAEstado: RawNotif = rawNotif(remitente = "⤶ Ana Gonzalez")  // U+2936
+val respuestaAEstado: RawNotif = rawNotif(remitente = "\u2936 Ana Gonzalez")  // U+2936
 
 /**
  * 14. Mensaje propio: WhatsApp agrega también los mensajes `fromMe` a la MessagingStyle, así que

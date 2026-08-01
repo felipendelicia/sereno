@@ -34,4 +34,12 @@ class ClasificadorRechazaChatTest {
             clasificar(sinShortcutSinExtra),
         )
     }
+
+    @Test
+    fun sin_shortcutId_pero_con_el_extra_en_true_se_rechaza() {
+        assertNull(
+            "esConversacionDeGrupo=true indica que es un chat de grupo, no 1-a-1",
+            clasificar(sinShortcutGrupo),
+        )
+    }
 }
