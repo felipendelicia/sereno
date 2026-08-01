@@ -1,7 +1,9 @@
 # Sereno — Diseño
 
 **Fecha:** 2026-08-01
-**Estado:** aprobado, pendiente de plan de implementación
+**Estado:** aprobado. Plan de implementación en
+[`docs/superpowers/plans/2026-08-01-sereno-implementacion.md`](../plans/2026-08-01-sereno-implementacion.md),
+que corrige siete puntos de este documento (ver su sección *Correcciones al spec aplicadas en este plan*).
 
 Todos los detalles de plataforma de este documento fueron verificados contra AOSP
 (ramas `android14/15/16-release`), la documentación oficial y el APK de WhatsApp 2.26.30.77
