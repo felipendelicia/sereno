@@ -159,3 +159,21 @@ fun quitarPendiente(estado: EstadoPersistido, nombre: String): EstadoPersistido 
     if (quedan.size == estado.config.pendientesPorNombre.size) return estado
     return estado.copy(config = estado.config.copy(pendientesPorNombre = quedan))
 }
+
+/**
+ * Urgentes cuyo vistoPorUltimaVez tiene MAS de DIAS_SIN_VER_AVISO dias (spec §10). Es el aviso
+ * pasivo de "¿lo tenes silenciado o archivado?": si el chat esta muteado, archivado o bloqueado,
+ * WhatsApp no llama a notify() y Sereno es ciego (spec §2.1). El borde exacto no avisa.
+ * Se devuelve el mas abandonado primero.
+ */
+fun contactosDesatendidos(estado: EstadoPersistido, ahora: Instant): List<Contacto> {
+    val umbral = Duration.ofDays(Constantes.DIAS_SIN_VER_AVISO)
+    return estado.contactos.values
+        .filter { it.urgente && Duration.between(it.vistoPorUltimaVez, ahora) > umbral }
+        .sortedWith(compareBy<Contacto> { it.vistoPorUltimaVez }.thenBy { it.jid })
+}
+
+/** Contactos ordenados por vistoPorUltimaVez descendente (orden de la UI, spec §9.3). */
+fun contactosPorRecencia(estado: EstadoPersistido): List<Contacto> =
+    estado.contactos.values
+        .sortedWith(compareByDescending<Contacto> { it.vistoPorUltimaVez }.thenBy { it.jid })

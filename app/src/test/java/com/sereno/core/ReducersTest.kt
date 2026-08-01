@@ -331,4 +331,48 @@ class ReducersTest {
         assertEquals(setOf("jorge"), quitarPendiente(estado, "  Tía Ángela ").config.pendientesPorNombre)
         assertEquals(estado, quitarPendiente(estado, "nadie"))
     }
+
+    // ---------- consultas ----------
+
+    @Test
+    fun contactosDesatendidos_umbralDeTresDias() {
+        val estado = estadoCon(
+            contacto(jid = "a@lid", nombre = "Cinco dias",   urgente = true,
+                     visto = T0.minus(Duration.ofDays(5))),
+            contacto(jid = "b@lid", nombre = "Justo 3 dias", urgente = true,
+                     visto = T0.minus(Duration.ofDays(3))),
+            contacto(jid = "c@lid", nombre = "3 dias + 1ms", urgente = true,
+                     visto = T0.minus(Duration.ofDays(3)).minusMillis(1)),
+            contacto(jid = "d@lid", nombre = "Ayer",         urgente = true,
+                     visto = T0.minus(Duration.ofDays(1))),
+            contacto(jid = "e@lid", nombre = "No urgente",   urgente = false,
+                     visto = T0.minus(Duration.ofDays(40))),
+        )
+
+        val desatendidos = contactosDesatendidos(estado, T0)
+
+        // "mas de 3 dias" es estricto: el borde exacto (b) NO avisa, un milisegundo despues (c) si.
+        // Un contacto no urgente no aparece nunca, por viejo que sea (e).
+        // Orden: el mas abandonado primero.
+        assertEquals(listOf("a@lid", "c@lid"), desatendidos.map { it.jid })
+    }
+
+    @Test
+    fun contactosPorRecencia_ordenaDescendenteYDesempataPorJid() {
+        val estado = estadoCon(
+            contacto(jid = "a@lid", visto = T0.minusSeconds(10)),
+            contacto(jid = "b@lid", visto = T0),
+            contacto(jid = "c@lid", visto = T0.minusSeconds(500)),
+        )
+        assertEquals(listOf("b@lid", "a@lid", "c@lid"), contactosPorRecencia(estado).map { it.jid })
+
+        val empate = estadoCon(
+            contacto(jid = "z@lid", visto = T0),
+            contacto(jid = "a@lid", visto = T0),
+        )
+        assertEquals("el empate se resuelve por jid para que la lista no baile",
+            listOf("a@lid", "z@lid"), contactosPorRecencia(empate).map { it.jid })
+
+        assertTrue(contactosPorRecencia(EstadoPersistido()).isEmpty())
+    }
 }
