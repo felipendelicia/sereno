@@ -240,16 +240,18 @@ class ReducersTest {
         val despues = T0.plusSeconds(7200)
         val entradaVieja = Entrada(T0, "Ana", VEREDICTO_DISPARO, MOTIVO_DISPARO)
         val estado = estadoCon(
-            contacto(urgente = true, visto = T0, rowId = 5L),
+            contacto(nombre = "Ana", urgente = true, visto = T0, rowId = 5L),
             registro = listOf(entradaVieja),
         )
 
-        val nuevo = sembrar(estado, listOf(mensaje(rowId = 11L)), despues)
+        val nuevo = sembrar(estado, listOf(mensaje(nombre = "NOMBRE_DISTINTO", rowId = 11L)), despues)
 
         val c = nuevo.contactos.getValue(JID_A)
         assertEquals(11L, c.ultimoRowId)
         assertTrue("sembrar no puede pisar urgente=true", c.urgente)
         assertEquals("sembrar no es evidencia de haberlo visto ahora", T0, c.vistoPorUltimaVez)
+        assertEquals("sembrar no pisa nombreVisible: la notificacion vieja no debe renombrar",
+            "Ana", c.nombreVisible)
         assertEquals("sembrar no escribe en el registro", listOf(entradaVieja), nuevo.registro)
     }
 
@@ -285,6 +287,26 @@ class ReducersTest {
         assertEquals(12L, nuevo.contactos.getValue(JID_A).ultimoRowId)
         assertEquals(4L, nuevo.contactos.getValue(JID_B).ultimoRowId)
         assertEquals(2, nuevo.contactos.size)
+    }
+
+    @Test
+    fun sembrar_noRetrocedeRowIdEnContactoExistente() {
+        val estado = estadoCon(contacto(rowId = 9L))
+
+        val nuevo = sembrar(estado, listOf(mensaje(rowId = 4L)), T0)
+
+        assertEquals("un rowId menor no puede pisar el existente",
+            9L, nuevo.contactos.getValue(JID_A).ultimoRowId)
+    }
+
+    @Test
+    fun sembrar_avanzaDesdeInitialRowIdNegativo() {
+        val estado = estadoCon(contacto(rowId = -1L))
+
+        val nuevo = sembrar(estado, listOf(mensaje(rowId = 4L)), T0)
+
+        assertEquals("rowId inicial -1L avanza al primero que llega",
+            4L, nuevo.contactos.getValue(JID_A).ultimoRowId)
     }
 
     // ---------- marcarUrgente / pendientes ----------
@@ -355,6 +377,21 @@ class ReducersTest {
         // Un contacto no urgente no aparece nunca, por viejo que sea (e).
         // Orden: el mas abandonado primero.
         assertEquals(listOf("a@lid", "c@lid"), desatendidos.map { it.jid })
+    }
+
+    @Test
+    fun contactosDesatendidos_desempataPorJidAscendente() {
+        val mismovisto = T0.minus(Duration.ofDays(5))
+        val estado = estadoCon(
+            contacto(jid = "z@lid", nombre = "Z", urgente = true, visto = mismovisto),
+            contacto(jid = "a@lid", nombre = "A", urgente = true, visto = mismovisto),
+            contacto(jid = "m@lid", nombre = "M", urgente = true, visto = mismovisto),
+        )
+
+        val desatendidos = contactosDesatendidos(estado, T0)
+
+        // Cuando vistoPorUltimaVez es igual, desempacar por jid ascendente para que la lista no baile.
+        assertEquals(listOf("a@lid", "m@lid", "z@lid"), desatendidos.map { it.jid })
     }
 
     @Test
