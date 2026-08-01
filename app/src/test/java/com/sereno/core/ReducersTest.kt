@@ -232,4 +232,58 @@ class ReducersTest {
             nuevo.contactos.getValue(JID_A).urgente)
         assertEquals(setOf("jorge"), nuevo.config.pendientesPorNombre)
     }
+
+    // ---------- sembrar ----------
+
+    @Test
+    fun sembrar_avanzaRowIdSinTocarRegistroNiUrgente() {
+        val despues = T0.plusSeconds(7200)
+        val entradaVieja = Entrada(T0, "Ana", VEREDICTO_DISPARO, MOTIVO_DISPARO)
+        val estado = estadoCon(
+            contacto(urgente = true, visto = T0, rowId = 5L),
+            registro = listOf(entradaVieja),
+        )
+
+        val nuevo = sembrar(estado, listOf(mensaje(rowId = 11L)), despues)
+
+        val c = nuevo.contactos.getValue(JID_A)
+        assertEquals(11L, c.ultimoRowId)
+        assertTrue("sembrar no puede pisar urgente=true", c.urgente)
+        assertEquals("sembrar no es evidencia de haberlo visto ahora", T0, c.vistoPorUltimaVez)
+        assertEquals("sembrar no escribe en el registro", listOf(entradaVieja), nuevo.registro)
+    }
+
+    @Test
+    fun sembrar_creaContactoNuevoSinMarcarUrgenteNiResolverPendientes() {
+        val estado = EstadoPersistido(config = Config(pendientesPorNombre = setOf("ana")))
+
+        val nuevo = sembrar(estado, listOf(mensaje(nombre = "Ana", agendado = true, rowId = 3L)), T0)
+
+        val c = nuevo.contactos.getValue(JID_A)
+        assertFalse("el sembrado nunca marca urgente (spec §7.3)", c.urgente)
+        assertEquals("el pendiente sigue pendiente", setOf("ana"), nuevo.config.pendientesPorNombre)
+        assertEquals(3L, c.ultimoRowId)
+        assertEquals(T0, c.vistoPorUltimaVez)
+        assertTrue(c.agendado)
+        assertTrue(nuevo.registro.isEmpty())
+    }
+
+    @Test
+    fun sembrar_noRetrocedeYPliegaVariosMensajesDelMismoChat() {
+        val estado = estadoCon(contacto(rowId = 8L))
+
+        val nuevo = sembrar(
+            estado,
+            listOf(
+                mensaje(rowId = 2L),
+                mensaje(rowId = 12L),
+                mensaje(jid = JID_B, nombre = "Beto", rowId = 4L),
+            ),
+            T0,
+        )
+
+        assertEquals(12L, nuevo.contactos.getValue(JID_A).ultimoRowId)
+        assertEquals(4L, nuevo.contactos.getValue(JID_B).ultimoRowId)
+        assertEquals(2, nuevo.contactos.size)
+    }
 }

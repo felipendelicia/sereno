@@ -103,3 +103,30 @@ fun registrarMensaje(
         registro = (listOf(entrada) + estado.registro).take(Constantes.TOPE_REGISTRO),
     )
 }
+
+/**
+ * Solo avanza ultimoRowId y crea el contacto si falta. NO toca el registro ni `urgente` ni
+ * `vistoPorUltimaVez` de los contactos que ya existían. Es lo que usa el sembrado de
+ * `onListenerConnected` para que una reconexion no despierte a nadie con mensajes ya vistos
+ * (spec §7.3).
+ */
+fun sembrar(estado: EstadoPersistido, mensajes: List<MensajeWa>, ahora: Instant): EstadoPersistido {
+    if (mensajes.isEmpty()) return estado
+    val contactos = estado.contactos.toMutableMap()
+    for (mensaje in mensajes) {
+        val previo = contactos[mensaje.jid]
+        contactos[mensaje.jid] =
+            previo?.copy(ultimoRowId = maxOf(previo.ultimoRowId, mensaje.lastRowId))
+                ?: Contacto(
+                    jid = mensaje.jid,
+                    nombreVisible = mensaje.nombreVisible,
+                    agendado = mensaje.agendado,
+                    urgente = false,
+                    // Unico caso en que `ahora` se usa: el campo no admite null y es el contacto
+                    // recien creado, asi que arranca su reloj de "desatendido" ahora.
+                    vistoPorUltimaVez = ahora,
+                    ultimoRowId = mensaje.lastRowId,
+                )
+    }
+    return estado.copy(contactos = contactos)
+}
