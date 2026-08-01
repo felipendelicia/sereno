@@ -6169,20 +6169,36 @@ El archivo en disco:
 
 ```bash
 adb shell run-as com.sereno ls -l files/datastore
-adb shell run-as com.sereno cat files/datastore/sereno.json
 ```
 
-Salida esperada del `ls`, con el nombre exacto (`dataStoreFile("sereno.json")` lo pone bajo
-`files/datastore/`):
+**Corrección E10 (verificada en el dispositivo).** Salida esperada:
 
 ```
--rw------- 1 u0_a123 u0_a123 253 2026-08-01 15:04 sereno.json
+ls: files/datastore: No such file or directory
 ```
 
-Salida esperada del `cat`, en una sola linea:
+**El archivo todavía no existe, y está bien.** DataStore no escribe nada al leer: si el archivo
+falta, `data` emite el `defaultValue` **en memoria** y recién persiste en el primer
+`updateData()`. O sea que arrancar la app no crea `sereno.json`. Este paso verificaba lo contrario
+y era un error del plan.
+
+Lo que sí prueba que el store funciona es el `logcat` de arriba: `store cargado: contactos=0
+registro=0` significa que el `StateFlow` recibió su primer valor.
+
+Para ver el archivo hace falta una escritura real. La primera la hace la UI (Tarea 13, al tocar
+cualquier switch); para verificar acá, forzala con el paso siguiente, que corrompe el archivo a
+propósito y hace que el `ReplaceFileCorruptionHandler` escriba el default. Después de eso, el
+`cat` sí devuelve, en una sola línea:
 
 ```
 {"config":{"armadoManual":false,"horario":null,"forzarAltavoz":true,"volumenAlarmaPrevio":null,"salidaAudioPrevia":null,"paquetes":["com.whatsapp","com.whatsapp.w4b"],"pendientesPorNombre":[]},"contactos":{},"registro":[],"heartbeatMs":0,"onboardingCompletado":false,"tileOfrecido":false}
+```
+
+Y como el directorio tampoco existe todavía, el paso siguiente necesita crearlo antes de escribir
+el archivo corrupto:
+
+```bash
+adb shell run-as com.sereno mkdir -p files/datastore
 ```
 
 Y la comprobacion de que hay un solo DataStore vivo:
