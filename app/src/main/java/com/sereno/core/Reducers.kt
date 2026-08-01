@@ -130,3 +130,32 @@ fun sembrar(estado: EstadoPersistido, mensajes: List<MensajeWa>, ahora: Instant)
     }
     return estado.copy(contactos = contactos)
 }
+
+/** Si el jid no existe devuelve el mismo estado: la UI puede pedirlo sobre un contacto ya borrado. */
+fun marcarUrgente(estado: EstadoPersistido, jid: String, urgente: Boolean): EstadoPersistido {
+    val contacto = estado.contactos[jid] ?: return estado
+    if (contacto.urgente == urgente) return estado
+    return estado.copy(contactos = estado.contactos + (jid to contacto.copy(urgente = urgente)))
+}
+
+/** Guarda el alta manual ya normalizada, para que la comparacion posterior sea un igual seco. */
+fun agregarPendiente(estado: EstadoPersistido, nombre: String): EstadoPersistido {
+    val normalizado = normalizarNombre(nombre)
+    if (normalizado.isEmpty()) return estado
+    if (normalizado in estado.config.pendientesPorNombre) return estado
+    return estado.copy(
+        config = estado.config.copy(
+            pendientesPorNombre = estado.config.pendientesPorNombre + normalizado,
+        ),
+    )
+}
+
+/** Normaliza los dos lados: un pendiente escrito por una version vieja pudo quedar sin normalizar. */
+fun quitarPendiente(estado: EstadoPersistido, nombre: String): EstadoPersistido {
+    val normalizado = normalizarNombre(nombre)
+    val quedan = estado.config.pendientesPorNombre
+        .filterNot { normalizarNombre(it) == normalizado }
+        .toSet()
+    if (quedan.size == estado.config.pendientesPorNombre.size) return estado
+    return estado.copy(config = estado.config.copy(pendientesPorNombre = quedan))
+}

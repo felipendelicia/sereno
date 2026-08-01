@@ -286,4 +286,49 @@ class ReducersTest {
         assertEquals(4L, nuevo.contactos.getValue(JID_B).ultimoRowId)
         assertEquals(2, nuevo.contactos.size)
     }
+
+    // ---------- marcarUrgente / pendientes ----------
+
+    @Test
+    fun marcarUrgente_jidInexistenteDevuelveElMismoEstado() {
+        val estado = estadoCon(contacto())
+        // El jid puede haber desaparecido entre que la UI lo pinto y el usuario lo toco.
+        assertEquals(estado, marcarUrgente(estado, "9999@lid", true))
+    }
+
+    @Test
+    fun marcarUrgente_marcaYDesmarca() {
+        val estado = estadoCon(contacto(urgente = false))
+
+        val marcado = marcarUrgente(estado, JID_A, true)
+        assertTrue(marcado.contactos.getValue(JID_A).urgente)
+
+        val desmarcado = marcarUrgente(marcado, JID_A, false)
+        assertFalse(desmarcado.contactos.getValue(JID_A).urgente)
+
+        assertFalse("el estado de entrada nunca se muta", estado.contactos.getValue(JID_A).urgente)
+    }
+
+    @Test
+    fun agregarPendiente_normalizaIgnoraVacioYNoDuplica() {
+        val uno = agregarPendiente(EstadoPersistido(), "  Tía  Ángela 🎈 ")
+        assertEquals(setOf("tia angela"), uno.config.pendientesPorNombre)
+
+        val repetido = agregarPendiente(uno, "TIA ANGELA")
+        assertEquals("se guarda normalizado, asi que no puede duplicarse",
+            setOf("tia angela"), repetido.config.pendientesPorNombre)
+
+        val vacio = agregarPendiente(EstadoPersistido(), "   🎈 ")
+        assertTrue("un nombre que normaliza a vacio no entra", vacio.config.pendientesPorNombre.isEmpty())
+    }
+
+    @Test
+    fun quitarPendiente_normalizaYEsInocuoSiNoEsta() {
+        val estado = EstadoPersistido(
+            config = Config(pendientesPorNombre = setOf("tia angela", "jorge")),
+        )
+
+        assertEquals(setOf("jorge"), quitarPendiente(estado, "  Tía Ángela ").config.pendientesPorNombre)
+        assertEquals(estado, quitarPendiente(estado, "nadie"))
+    }
 }
