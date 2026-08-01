@@ -1,0 +1,57 @@
+package com.sereno.core
+
+import java.text.Normalizer
+import java.time.Duration
+import java.time.Instant
+
+/** Valor de `Entrada.veredicto` cuando la alarma sonó (el contrato fija "DISPARO" | "IGNORADO"). */
+const val VEREDICTO_DISPARO = "DISPARO"
+
+/** Valor de `Entrada.veredicto` cuando no sonó. */
+const val VEREDICTO_IGNORADO = "IGNORADO"
+
+/** `Entrada.motivo` cuando el veredicto fue Disparar: `Motivo` solo enumera razones de Ignorar. */
+const val MOTIVO_DISPARO = "contacto urgente"
+
+/**
+ * Categorías Unicode que se tiran al normalizar un nombre:
+ * - Mn (NON_SPACING_MARK): los diacríticos que separó NFD, y los variation selectors (U+FE0F).
+ * - Me (ENCLOSING_MARK): el círculo de los keycaps (U+20E3).
+ * - So (OTHER_SYMBOL): el grueso de los emoji, banderas incluidas.
+ * - Sk (MODIFIER_SYMBOL): los modificadores de tono de piel (U+1F3FB..U+1F3FF).
+ * - Cf (FORMAT): zero-width joiner (U+200D) y las marcas invisibles de BidiFormatter (spec §7.1).
+ * Cc / Cs / Co / Cn caen por higiene: control, surrogates sueltos, uso privado y sin asignar.
+ */
+private val TIPOS_DESCARTADOS: Set<Int> = setOf(
+    Character.NON_SPACING_MARK.toInt(),
+    Character.ENCLOSING_MARK.toInt(),
+    Character.OTHER_SYMBOL.toInt(),
+    Character.MODIFIER_SYMBOL.toInt(),
+    Character.FORMAT.toInt(),
+    Character.CONTROL.toInt(),
+    Character.SURROGATE.toInt(),
+    Character.PRIVATE_USE.toInt(),
+    Character.UNASSIGNED.toInt(),
+)
+
+/** trim, minúsculas, sin diacríticos, sin emoji, espacios colapsados (spec §6). */
+fun normalizarNombre(bruto: String): String {
+    // NFD parte "á" en "a" + acento combinante; el acento cae solo, por ser categoría Mn.
+    val descompuesto = Normalizer.normalize(bruto, Normalizer.Form.NFD)
+    val salida = StringBuilder(descompuesto.length)
+    var i = 0
+    while (i < descompuesto.length) {
+        // Se recorre por code point y no por Char: un emoji ocupa dos Char (surrogate pair).
+        val cp = Character.codePointAt(descompuesto, i)
+        i += Character.charCount(cp)
+        when {
+            // isSpaceChar además de isWhitespace: el espacio duro U+00A0 no es isWhitespace.
+            Character.isWhitespace(cp) || Character.isSpaceChar(cp) ->
+                if (salida.isNotEmpty() && salida.last() != ' ') salida.append(' ')
+            Character.getType(cp) in TIPOS_DESCARTADOS -> Unit
+            else -> salida.appendCodePoint(cp)
+        }
+    }
+    // lowercase() de Kotlin es independiente del locale: no sufre el problema de la "I" turca.
+    return salida.toString().trim().lowercase()
+}
