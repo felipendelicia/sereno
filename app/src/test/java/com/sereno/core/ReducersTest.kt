@@ -199,4 +199,37 @@ class ReducersTest {
         assertEquals("viejo19", nuevo.registro[19].remitente)
         assertFalse("la entrada 21 se cae por el fondo", nuevo.registro.any { it.remitente == "viejo20" })
     }
+
+    @Test
+    fun registrarMensaje_resuelvePendientePorNombreNormalizado() {
+        val estado = EstadoPersistido(config = Config(pendientesPorNombre = setOf("mama", "jorge")))
+
+        val nuevo = registrarMensaje(
+            estado = estado,
+            mensaje = mensaje(nombre = "Mamá 💚"),
+            veredicto = Veredicto.Ignorar(Motivo.REMITENTE_DESCONOCIDO),
+            ahora = T0,
+        )
+
+        val c = nuevo.contactos.getValue(JID_A)
+        assertTrue("el pendiente \"mama\" tiene que dejar el contacto en urgente=true", c.urgente)
+        assertEquals("el nombre crudo se guarda tal cual, solo para mostrar", "Mamá 💚", c.nombreVisible)
+        assertEquals("el pendiente resuelto sale de la lista", setOf("jorge"), nuevo.config.pendientesPorNombre)
+    }
+
+    @Test
+    fun registrarMensaje_noResuelvePendienteQueNoCoincide() {
+        val estado = EstadoPersistido(config = Config(pendientesPorNombre = setOf("jorge")))
+
+        val nuevo = registrarMensaje(
+            estado = estado,
+            mensaje = mensaje(nombre = "Jorgelina"),
+            veredicto = Veredicto.Ignorar(Motivo.REMITENTE_DESCONOCIDO),
+            ahora = T0,
+        )
+
+        assertFalse("la coincidencia es igualdad exacta del normalizado, nunca por prefijo",
+            nuevo.contactos.getValue(JID_A).urgente)
+        assertEquals(setOf("jorge"), nuevo.config.pendientesPorNombre)
+    }
 }

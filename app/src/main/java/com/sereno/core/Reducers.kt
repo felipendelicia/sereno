@@ -68,13 +68,19 @@ fun registrarMensaje(
     ahora: Instant,
 ): EstadoPersistido {
     val previo = estado.contactos[mensaje.jid]
+    val normalizado = normalizarNombre(mensaje.nombreVisible)
+    val pendientes = estado.config.pendientesPorNombre
+    // Alta manual sin JID: el pendiente se resuelve con el primer mensaje que coincida (spec §6).
+    val coincidentes: Set<String> =
+        if (normalizado.isEmpty()) emptySet()
+        else pendientes.filter { normalizarNombre(it) == normalizado }.toSet()
 
     val contacto = Contacto(
         jid = mensaje.jid,
         nombreVisible = mensaje.nombreVisible,
         agendado = mensaje.agendado,
-        // urgente NUNCA se pisa desde una notificacion (spec §6): solo lo mueve la UI.
-        urgente = previo?.urgente ?: false,
+        // Sube a true por un pendiente resuelto; jamas baja desde una notificacion (spec §6).
+        urgente = (previo?.urgente ?: false) || coincidentes.isNotEmpty(),
         vistoPorUltimaVez = ahora,
         // maxOf y no asignacion directa: WhatsApp repostea la misma notificacion y el row id
         // que llega puede ser mas viejo que el ultimo visto (spec §7.2).
@@ -89,6 +95,9 @@ fun registrarMensaje(
     )
 
     return estado.copy(
+        config =
+            if (coincidentes.isEmpty()) estado.config
+            else estado.config.copy(pendientesPorNombre = pendientes - coincidentes),
         contactos = estado.contactos + (mensaje.jid to contacto),
         // Circular: la entrada nueva va adelante y el take() tira la que sobra por el fondo.
         registro = (listOf(entrada) + estado.registro).take(Constantes.TOPE_REGISTRO),
